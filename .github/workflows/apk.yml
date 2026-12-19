@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK (p4a)
 
 on:
   workflow_dispatch:
@@ -14,19 +14,18 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
+      - name: Install system deps
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             git zip unzip curl openjdk-17-jdk \
             autoconf libtool pkg-config zlib1g-dev \
-            cmake libffi-dev libssl-dev
-          pip install --upgrade pip cython==0.29.36 buildozer
+            cmake libffi-dev libssl-dev lld
+          pip install --upgrade pip cython==0.29.36 python-for-android packaging
 
-      - name: Install Android SDK & Build-Tools
+      - name: Setup Android SDK
         run: |
           export ANDROID_HOME=$HOME/android-sdk
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
           mkdir -p "$ANDROID_HOME/cmdline-tools"
           curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline.zip
           unzip -q /tmp/cmdline.zip -d "$ANDROID_HOME/cmdline-tools"
@@ -34,15 +33,29 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
             "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-          mkdir -p ~/.buildozer/android/platform
-          ln -sfn "$ANDROID_HOME" ~/.buildozer/android/platform/android-sdk
 
-      - name: Build APK with Buildozer
+      - name: Build APK with p4a
         env:
           ANDROID_HOME: /home/runner/android-sdk
           ANDROID_SDK_ROOT: /home/runner/android-sdk
         run: |
-          buildozer -v android debug
+          mkdir -p /tmp/app_src
+          cp -r . /tmp/app_src/
+          rm -rf /tmp/app_src/.git /tmp/app_src/.github
+          p4a apk \
+            --private /tmp/app_src \
+            --package org.example.arenashooter \
+            --name "Arena Shooter" \
+            --version 1.0 \
+            --bootstrap sdl2 \
+            --requirements python3,pygame \
+            --arch arm64-v8a \
+            --sdk-dir "$ANDROID_HOME" \
+            --android-api 33 \
+            --ndk-api 21 \
+            --release
+          mkdir -p bin
+          cp -f *.apk bin/ 2>/dev/null || true
           ls -la bin/
 
       - name: Upload APK
