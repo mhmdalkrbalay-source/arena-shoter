@@ -18,31 +18,29 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            git zip unzip openjdk-17-jdk \
+            git zip unzip curl openjdk-17-jdk \
             autoconf libtool pkg-config zlib1g-dev \
             cmake libffi-dev libssl-dev
           pip install --upgrade pip cython==0.29.36 buildozer
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
-          packages: |
-            platforms;android-33
-            build-tools;33.0.2
-
-      - name: Link SDK to Buildozer
+      - name: Install Android SDK & Build-Tools
         run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline.zip
+          unzip -q /tmp/cmdline.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" "platforms;android-33" "build-tools;33.0.2"
           mkdir -p ~/.buildozer/android/platform
-          ln -sfn "$ANDROID_SDK_ROOT" ~/.buildozer/android/platform/android-sdk
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-33" "build-tools;33.0.2"
+          ln -sfn "$ANDROID_HOME" ~/.buildozer/android/platform/android-sdk
 
       - name: Build APK with Buildozer
         env:
-          JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /home/runner/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/android-sdk
         run: buildozer -v android debug 2>&1 | tail -n 80
 
       - name: Upload APK
