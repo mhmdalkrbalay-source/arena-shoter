@@ -26,8 +26,11 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 33
-          build-tools: 33.0.2
+          cmdline-tools-version: "16.0"
+          accept-android-sdk-licenses: true
+          packages: |
+            platforms;android-33
+            build-tools;33.0.2
 
       - name: Link SDK to Buildozer
         run: |
