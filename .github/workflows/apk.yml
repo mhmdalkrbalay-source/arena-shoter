@@ -23,18 +23,22 @@ jobs:
             cmake libffi-dev libssl-dev
           pip install --upgrade pip cython==0.29.36 buildozer
 
-      - name: Prepare Android SDK & Build-Tools
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 33
+          build-tools: 33.0.2
+
+      - name: Link SDK to Buildozer
         run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
           mkdir -p ~/.buildozer/android/platform
-          ln -sfn $ANDROID_HOME ~/.buildozer/android/platform/android-sdk
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platforms;android-33" "build-tools;33.0.2" || true
-          mkdir -p ~/.buildozer/android/platform/android-sdk/build-tools
-          ln -sfn $ANDROID_HOME/build-tools/33.0.2 ~/.buildozer/android/platform/android-sdk/build-tools/33.0.2
+          ln -sfn "$ANDROID_SDK_ROOT" ~/.buildozer/android/platform/android-sdk
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-33" "build-tools;33.0.2"
 
       - name: Build APK with Buildozer
         env:
+          JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: buildozer -v android debug 2>&1 | tail -n 80
